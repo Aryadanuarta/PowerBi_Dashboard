@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Vendor Monitoring Dashboard 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0F1117;
+  --surface:#181C27;
+  --surface2:#1E2333;
+  --surface3:#252A3C;
+  --border:rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.14);
+  --text1:#F0EEE8;
+  --text2:#A09D94;
+  --text3:#605D56;
+  --teal:#00C896;    --teal-dim:#003D2D; --teal-mid:#00A07A;
+  --blue:#4DA6FF;    --blue-dim:#0D2B4A;
+  --amber:#FFB347;   --amber-dim:#3D2800;
+  --pink:#FF6B9D;    --pink-dim:#3D0F25;
+  --purple:#A78BFA;  --purple-dim:#1E1542;
+  --red:#FF5C5C;     --red-dim:#3D0A0A;
+  --green-text:#00C896;
+  --sb-w:220px;
+  --r:10px;
+  --r-lg:14px;
+  --font:'DM Sans',sans-serif;
+  --mono:'DM Mono',monospace;
+}
+html,body{height:100%;background:var(--bg);color:var(--text1);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased}
+
+/* ── Layout ── */
+.app{display:flex;height:100vh;overflow:hidden}
+.sb{width:var(--sb-w);min-width:var(--sb-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.content{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 20px 28px}
+
+/* ── Sidebar ── */
+.sb-brand{padding:20px 16px 16px;border-bottom:1px solid var(--border)}
+.sb-mark{display:flex;align-items:center;gap:10px}
+.sb-icon{width:28px;height:28px;border-radius:7px;background:var(--teal);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sb-icon svg{width:14px;height:14px;fill:var(--bg)}
+.sb-name{font-size:13px;font-weight:600;color:var(--text1);letter-spacing:-.01em}
+.sb-tag{font-size:10px;color:var(--text3);margin-top:2px;font-family:var(--mono)}
+
+.sb-sec{padding:14px 10px 4px}
+.sb-sec-lbl{font-size:9px;font-weight:500;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;padding:0 8px;margin-bottom:6px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r);cursor:pointer;font-size:12px;color:var(--text2);background:none;border:none;width:100%;text-align:left;margin-bottom:1px;transition:all .15s;position:relative}
+.nav:hover{background:var(--surface2);color:var(--text1)}
+.nav.on{background:var(--surface3);color:var(--text1);font-weight:500}
+.nav-ic{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;transition:background .15s}
+.nav-badge{margin-left:auto;font-size:9px;font-family:var(--mono);background:var(--surface3);padding:2px 6px;border-radius:20px;color:var(--text3)}
+.nav.on .nav-badge{background:rgba(255,255,255,.07);color:var(--text2)}
+
+.cat-item{display:flex;align-items:center;padding:6px 10px;border-radius:var(--r);margin-bottom:1px;gap:8px;cursor:default;transition:background .12s}
+.cat-item:hover{background:var(--surface2)}
+.cat-pip{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.cat-name{font-size:11px;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat-track{flex:0 0 40px;height:3px;background:var(--surface3);border-radius:2px;overflow:hidden}
+.cat-fill{height:3px;border-radius:2px;transition:width .4s}
+.cat-count{font-size:10px;color:var(--text3);min-width:22px;text-align:right;font-family:var(--mono)}
+
+.sb-footer{margin-top:auto;padding:14px 16px;border-top:1px solid var(--border)}
+.sb-stamp{font-size:10px;color:var(--text3);font-family:var(--mono);display:flex;align-items:center;justify-content:space-between}
+.sb-live{display:flex;align-items:center;gap:5px;font-size:9px;color:var(--teal)}
+.sb-live-dot{width:5px;height:5px;border-radius:50%;background:var(--teal);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── Top bar ── */
+.topbar{padding:16px 20px 0;display:flex;align-items:flex-end;justify-content:space-between;flex-shrink:0}
+.view-hed{font-size:16px;font-weight:600;color:var(--text1);letter-spacing:-.02em}
+.view-sub{font-size:11px;color:var(--text3);margin-top:3px}
+.topbar-right{display:flex;align-items:center;gap:8px}
+.date-pill{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:10px;color:var(--text2);font-family:var(--mono)}
+
+/* ── Views ── */
+.view{display:none}.view.on{display:block}
+
+/* ── KPI Grid ── */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:.7}
+.kpi:hover{border-color:var(--border2);transform:translateY(-2px);background:var(--surface2)}
+.kpi.on{border-color:var(--border2);background:var(--surface2)}
+.kpi-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.kpi-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.kpi-caret{font-size:9px;color:var(--text3);margin-top:2px}
+.kpi-v{font-size:28px;font-weight:300;line-height:1;letter-spacing:-.03em;margin-bottom:6px}
+.kpi-l{font-size:10px;color:var(--text2);letter-spacing:.01em}
+.kpi-sub{font-size:10px;margin-top:4px;opacity:.7}
+
+/* ── Detail Panel ── */
+.dp{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;margin-bottom:10px;display:none;animation:slideDown .2s ease}
+.dp.on{display:block}
+@keyframes slideDown{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.dp-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.dp-title{font-size:11px;font-weight:500;color:var(--text1)}
+.dp-close{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:3px 10px;font-size:10px;cursor:pointer;color:var(--text2);font-family:var(--font);transition:all .12s}
+.dp-close:hover{background:var(--surface3);color:var(--text1)}
+.dp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sm{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:12px}
+.sm-l{font-size:10px;color:var(--text3);margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-v{font-size:20px;font-weight:300;letter-spacing:-.02em;margin-bottom:2px}
+.sm-s{font-size:10px;color:var(--text3)}
+
+/* ── Cards ── */
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px}
+.card-lbl{font-size:9px;font-weight:500;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.card-lbl::before{content:'';display:inline-block;width:3px;height:3px;border-radius:50%;background:currentColor}
+.leg{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.leg-i{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text2)}
+.leg-sq{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+/* ── Tables ── */
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{font-size:9px;font-weight:500;color:var(--text3);text-align:left;padding:5px 10px;border-bottom:1px solid var(--border);letter-spacing:.06em;text-transform:uppercase}
+td{padding:9px 10px;font-size:11px;color:var(--text2);border-bottom:1px solid var(--border);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;transition:background .1s}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.bdg{display:inline-flex;align-items:center;font-size:9px;padding:2px 7px;border-radius:20px;font-weight:500;white-space:nowrap}
+.pb{height:4px;border-radius:2px;background:var(--surface3);overflow:hidden}
+.pf{height:100%;border-radius:2px;transition:width .4s}
+.pct-num{font-size:10px;color:var(--text3);min-width:30px;text-align:right;font-family:var(--mono)}
+
+/* ── Progress ring ── */
+.ring-wrap{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.ring{position:relative;width:64px;height:64px;flex-shrink:0}
+.ring svg{width:64px;height:64px;transform:rotate(-90deg)}
+.ring-val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;font-family:var(--mono)}
+.ring-info{flex:1}
+.ring-label{font-size:12px;font-weight:500;color:var(--text1);margin-bottom:2px}
+.ring-meta{font-size:10px;color:var(--text3)}
+
+/* ── Calendar ── */
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:10px}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-month{font-size:13px;font-weight:500;color:var(--text1)}
+.cal-arrows{display:flex;gap:4px}
+.cbtn{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:3px 10px;font-size:13px;cursor:pointer;color:var(--text2);line-height:1.4;font-family:var(--font);transition:all .12s}
+.cbtn:hover{background:var(--surface3);color:var(--text1)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.dow{font-size:9px;font-weight:500;color:var(--text3);text-align:center;padding:4px 0;letter-spacing:.06em;text-transform:uppercase}
+.cday{border-radius:8px;min-height:60px;padding:6px 6px 5px;background:var(--surface);border:1px solid var(--border);transition:all .12s}
+.cday.empty{background:transparent;border-color:transparent}
+.cday.has{cursor:pointer}
+.cday.has:hover{border-color:var(--border2);background:var(--surface2)}
+.cday.today{border-color:rgba(77,166,255,.4)}
+.cday.sel{border-color:rgba(0,200,150,.5);background:rgba(0,200,150,.05)}
+.cday-n{font-size:10px;font-weight:500;color:var(--text3);line-height:1;margin-bottom:4px}
+.cday.has .cday-n{color:var(--text1)}
+.cday.today .cday-n{color:var(--blue)}
+.cday.sel .cday-n{color:var(--teal)}
+.chips-w{display:flex;flex-direction:column;gap:2px}
+.chip{font-size:8px;border-radius:3px;padding:2px 4px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
+.chmore{font-size:8px;color:var(--text3);padding:1px 2px;line-height:1.3}
+.cleg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+
+/* ── Detail panel (cal) ── */
+.det{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px;align-self:start}
+.det.empty .det-body-inner{opacity:.3}
+.det-date-lbl{font-size:10px;color:var(--text3);font-family:var(--mono);margin-bottom:6px}
+.det-hed{font-size:12px;font-weight:500;color:var(--text1);padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--border)}
+.det-empty{font-size:11px;color:var(--text3);padding:20px 0;text-align:center;line-height:1.7}
+.det-count{font-size:10px;color:var(--text3);margin-bottom:8px;font-family:var(--mono)}
+.det-item{padding:8px 0;border-bottom:1px solid var(--border)}
+.det-item:last-child{border-bottom:none;padding-bottom:0}
+.det-task{font-size:11px;font-weight:500;color:var(--text1);margin-bottom:4px;line-height:1.3}
+.det-vend{font-size:10px;color:var(--text3);margin-top:3px;line-height:1.4}
+
+/* ── Vendor cards ── */
+.vendor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.vcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;transition:border-color .15s}
+.vcard:hover{border-color:var(--border2)}
+.vcard-name{font-size:11px;font-weight:500;color:var(--text1);margin-bottom:10px;line-height:1.3}
+.vcard-nums{display:flex;gap:16px;margin-bottom:10px}
+.vnum{font-size:10px;color:var(--text3)}
+.vnum strong{display:block;font-size:18px;font-weight:300;color:var(--text1);letter-spacing:-.01em;font-family:var(--mono)}
+.vcard-bar{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ══ SIDEBAR ═══════════════════════════════ -->
+<div class="sb">
+  <div class="sb-brand">
+    <div class="sb-mark">
+      <div class="sb-icon">
+        <svg viewBox="0 0 16 16"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>
+      </div>
+      <div>
+        <div class="sb-name">Vendor Monitor</div>
+        <div class="sb-tag">2026 · Monitoring</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sb-sec">
+    <div class="sb-sec-lbl">Navigasi</div>
+    <button class="nav on" onclick="go('ov',this)">
+      <div class="nav-ic" style="background:rgba(77,166,255,.12)">📊</div>
+      Overview
+      <span class="nav-badge">312</span>
+    </button>
+    <button class="nav" onclick="go('vn',this)">
+      <div class="nav-ic" style="background:rgba(0,200,150,.12)">🏢</div>
+      Vendor
+      <span class="nav-badge">7</span>
+    </button>
+    <button class="nav" onclick="go('sc',this)">
+      <div class="nav-ic" style="background:rgba(255,179,71,.12)">📅</div>
+      Jadwal
+      <span class="nav-badge">12</span>
+    </button>
+    <button class="nav" onclick="go('up',this)">
+      <div class="nav-ic" style="background:rgba(255,107,157,.12)">🔔</div>
+      Upcoming
+      <span class="nav-badge">223</span>
+    </button>
+  </div>
+
+  <div class="sb-sec">
+    <div class="sb-sec-lbl">Kategori</div>
+    <div id="cat-list"></div>
+  </div>
+
+  <div class="sb-footer">
+    <div class="sb-stamp">
+      <span>28 Apr 2026</span>
+      <span class="sb-live"><span class="sb-live-dot"></span>Live</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══════════════════════════════════ -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div id="vt" class="view-hed">Overview</div>
+      <div id="vs" class="view-sub">Ringkasan lengkap monitoring vendor tahun 2026</div>
+    </div>
+    <div class="topbar-right">
+      <div class="date-pill">FY 2026 · Q1–Q4</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+  <!-- ── OVERVIEW ───────────────────────── -->
+  <div id="v-ov" class="view on">
+    <div class="kpis">
+      <div class="kpi" id="kpi-all" onclick="showDetail('all',this)" style="--c:var(--blue)">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:var(--blue);opacity:.6"></div>
+        <div class="kpi-top">
+          <div class="kpi-icon" style="background:var(--blue-dim)">📋</div>
+          <div class="kpi-caret">▾ detail</div>
+        </div>
+        <div class="kpi-v" style="color:var(--text1)">312</div>
+        <div class="kpi-l">Total Tugas</div>
+        <div class="kpi-sub" style="color:var(--text3)">Jan – Des 2026</div>
+      </div>
+      <div class="kpi" id="kpi-done" onclick="showDetail('done',this)">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:var(--teal);opacity:.6"></div>
+        <div class="kpi-top">
+          <div class="kpi-icon" style="background:var(--teal-dim)">✅</div>
+          <div class="kpi-caret" style="color:var(--teal)">▾ detail</div>
+        </div>
+        <div class="kpi-v" style="color:var(--teal)">87</div>
+        <div class="kpi-l">Selesai</div>
+        <div class="kpi-sub" style="color:var(--teal)">27.9% dari total</div>
+      </div>
+      <div class="kpi" id="kpi-open" onclick="showDetail('open',this)">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:var(--amber);opacity:.6"></div>
+        <div class="kpi-top">
+          <div class="kpi-icon" style="background:var(--amber-dim)">⏳</div>
+          <div class="kpi-caret" style="color:var(--amber)">▾ detail</div>
+        </div>
+        <div class="kpi-v" style="color:var(--amber)">223</div>
+        <div class="kpi-l">Belum Selesai</div>
+        <div class="kpi-sub" style="color:var(--amber)">71.5% tersisa</div>
+      </div>
+      <div class="kpi" id="kpi-hold" onclick="showDetail('hold',this)">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:var(--pink);opacity:.6"></div>
+        <div class="kpi-top">
+          <div class="kpi-icon" style="background:var(--pink-dim)">⏸</div>
+          <div class="kpi-caret" style="color:var(--pink)">▾ detail</div>
+        </div>
+        <div class="kpi-v" style="color:var(--pink)">2</div>
+        <div class="kpi-l">On Hold</div>
+        <div class="kpi-sub" style="color:var(--pink)">Perlu eskalasi</div>
+      </div>
+    </div>
+
+    <!-- Detail Panels -->
+    <div class="dp" id="dp-all">
+      <div class="dp-header"><div class="dp-title">📋 Rincian total tugas per vendor & kategori</div><button class="dp-close" onclick="closeDetail()">✕ Tutup</button></div>
+      <div class="dp-grid">
+        <div class="sm"><div class="sm-l">PT Sarana Tirta Alamindo</div><div class="sm-v" style="color:var(--teal)">146</div><div class="sm-s">STP · 46.8%</div></div>
+        <div class="sm"><div class="sm-l">PT Hamparan Daya Cipta Infinity</div><div class="sm-v" style="color:var(--blue)">81</div><div class="sm-s">HVAC · 26.0%</div></div>
+        <div class="sm"><div class="sm-l">PT Mitsubishi JY Elevator</div><div class="sm-v" style="color:var(--purple)">35</div><div class="sm-s">Elevator · 11.2%</div></div>
+        <div class="sm"><div class="sm-l">PT Jebsen &amp; Jessen Technology</div><div class="sm-v" style="color:var(--amber)">24</div><div class="sm-s">Gondola TMT 1 · 7.7%</div></div>
+        <div class="sm"><div class="sm-l">PT Gondola Firdaus Pratama Jaya</div><div class="sm-v" style="color:var(--amber)">24</div><div class="sm-s">Gondola TMT 2 · 7.7%</div></div>
+        <div class="sm"><div class="sm-l">Lainnya</div><div class="sm-v" style="color:var(--text2)">2</div><div class="sm-s">Genset + Fire Fighting</div></div>
+      </div>
+    </div>
+    <div class="dp" id="dp-done">
+      <div class="dp-header"><div class="dp-title">✅ Rincian tugas selesai per vendor</div><button class="dp-close" onclick="closeDetail()">✕ Tutup</button></div>
+      <div class="dp-grid">
+        <div class="sm"><div class="sm-l">PT Sarana Tirta Alamindo</div><div class="sm-v" style="color:var(--teal)">40</div><div class="sm-s">dari 146 → 27.4%</div></div>
+        <div class="sm"><div class="sm-l">PT Hamparan Daya Cipta Infinity</div><div class="sm-v" style="color:var(--teal)">21</div><div class="sm-s">dari 81 → 25.9%</div></div>
+        <div class="sm"><div class="sm-l">PT Mitsubishi JY Elevator</div><div class="sm-v" style="color:var(--teal)">10</div><div class="sm-s">dari 35 → 28.6%</div></div>
+        <div class="sm"><div class="sm-l">PT Gondola Firdaus Pratama Jaya</div><div class="sm-v" style="color:var(--teal)">8</div><div class="sm-s">dari 24 → 33.3%</div></div>
+        <div class="sm"><div class="sm-l">PT Jebsen &amp; Jessen Technology</div><div class="sm-v" style="color:var(--teal)">6</div><div class="sm-s">dari 24 → 25.0%</div></div>
+        <div class="sm"><div class="sm-l">PT Trakindo &amp; PT Nuansa</div><div class="sm-v" style="color:var(--teal)">2</div><div class="sm-s">dari 2 → 100%</div></div>
+      </div>
+    </div>
+    <div class="dp" id="dp-open">
+      <div class="dp-header"><div class="dp-title">⏳ Rincian tugas belum selesai per vendor</div><button class="dp-close" onclick="closeDetail()">✕ Tutup</button></div>
+      <div class="dp-grid">
+        <div class="sm"><div class="sm-l">PT Sarana Tirta Alamindo</div><div class="sm-v" style="color:var(--amber)">105</div><div class="sm-s">dari 146 → 71.9% tersisa</div></div>
+        <div class="sm"><div class="sm-l">PT Hamparan Daya Cipta Infinity</div><div class="sm-v" style="color:var(--amber)">60</div><div class="sm-s">dari 81 → 74.1% tersisa</div></div>
+        <div class="sm"><div class="sm-l">PT Mitsubishi JY Elevator</div><div class="sm-v" style="color:var(--amber)">24</div><div class="sm-s">dari 35 → 68.6% tersisa</div></div>
+        <div class="sm"><div class="sm-l">PT Gondola Firdaus Pratama Jaya</div><div class="sm-v" style="color:var(--amber)">16</div><div class="sm-s">dari 24 → 66.7% tersisa</div></div>
+        <div class="sm"><div class="sm-l">PT Jebsen &amp; Jessen Technology</div><div class="sm-v" style="color:var(--amber)">18</div><div class="sm-s">dari 24 → 75.0% tersisa</div></div>
+        <div class="sm"><div class="sm-l">PT Nuansa Persada Abadi</div><div class="sm-v" style="color:var(--amber)">0</div><div class="sm-s">dari 1 → 0% tersisa</div></div>
+      </div>
+    </div>
+    <div class="dp" id="dp-hold">
+      <div class="dp-header"><div class="dp-title">⏸ Detail tugas on hold</div><button class="dp-close" onclick="closeDetail()">✕ Tutup</button></div>
+      <div class="dp-grid">
+        <div class="sm"><div class="sm-l">Total on hold</div><div class="sm-v" style="color:var(--pink)">2</div><div class="sm-s">0.6% dari keseluruhan</div></div>
+        <div class="sm"><div class="sm-l">PT Mitsubishi JY Elevator</div><div class="sm-v" style="color:var(--pink)">1</div><div class="sm-s">Elevator · eskalasi diperlukan</div></div>
+        <div class="sm"><div class="sm-l">PT Sarana Tirta Alamindo</div><div class="sm-v" style="color:var(--pink)">1</div><div class="sm-s">STP · eskalasi diperlukan</div></div>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="card">
+        <div class="card-lbl">Distribusi kategori</div>
+        <div style="position:relative;height:180px"><canvas id="c1" role="img" aria-label="Bar chart distribusi tugas per kategori vendor 2026">STP 146, HVAC 81, Elevator 35, Gondola TMT 1 24, Gondola TMT 2 24, Genset 1, Fire 1</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-lbl">Progress per vendor</div>
+        <div style="position:relative;height:180px"><canvas id="c2" role="img" aria-label="Horizontal bar chart jumlah tugas selesai vs total per vendor">PT Sarana, PT Hamparan, PT Mitsubishi, PT Jebsen, PT Gondola</canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-lbl">Trend bulanan — tugas selesai vs total</div>
+      <div class="leg">
+        <span class="leg-i"><span class="leg-sq" style="background:var(--teal)"></span>Selesai</span>
+        <span class="leg-i"><span class="leg-sq" style="background:rgba(255,255,255,.12)"></span>Target / Total</span>
+      </div>
+      <div style="position:relative;height:160px"><canvas id="c3" role="img" aria-label="Stacked bar chart progress bulanan Januari hingga Desember 2026">Jan–Des 2026 selesai vs belum</canvas></div>
+    </div>
+  </div>
+
+  <!-- ── VENDOR ──────────────────────────── -->
+  <div id="v-vn" class="view">
+    <div class="vendor-grid" id="vendor-grid"></div>
+    <div class="card">
+      <div class="card-lbl">Tabel detail vendor</div>
+      <table>
+        <thead><tr>
+          <th style="width:38%">Vendor</th>
+          <th style="width:11%">Kategori</th>
+          <th style="width:9%">Total</th>
+          <th style="width:9%">Selesai</th>
+          <th style="width:9%">On Hold</th>
+          <th style="width:24%">Completion</th>
+        </tr></thead>
+        <tbody id="tb-vn"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── JADWAL ─────────────────────────── -->
+  <div id="v-sc" class="view">
+    <div class="row2" style="margin-bottom:10px">
+      <div class="card">
+        <div class="card-lbl">Completion rate per bulan</div>
+        <div style="position:relative;height:220px"><canvas id="c4" role="img" aria-label="Line chart completion rate per bulan 2026">Jan–Des 2026 completion rate</canvas></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;justify-content:center">
+        <div class="card-lbl">Ringkasan Q1 vs Q2 vs Q3 vs Q4</div>
+        <div id="qtr-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-lbl">Jadwal lengkap bulanan</div>
+      <table>
+        <thead><tr>
+          <th style="width:16%">Bulan</th>
+          <th style="width:10%">Total</th>
+          <th style="width:10%">Selesai</th>
+          <th style="width:10%">Sisa</th>
+          <th style="width:10%">Rate</th>
+          <th style="width:44%">Completion</th>
+        </tr></thead>
+        <tbody id="tb-sc"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── UPCOMING ───────────────────────── -->
+  <div id="v-up" class="view">
+    <div class="cal-layout">
+      <div class="card" style="padding:14px">
+        <div class="cal-nav">
+          <div class="cal-month" id="cal-title"></div>
+          <div class="cal-arrows">
+            <button class="cbtn" onclick="prevM()">&#8249;</button>
+            <button class="cbtn" onclick="nextM()">&#8250;</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="cleg" id="cleg"></div>
+      </div>
+      <div class="det empty" id="det-panel">
+        <div class="det-date-lbl" id="det-date-lbl">—</div>
+        <div class="det-hed" id="det-hed">Pilih tanggal</div>
+        <div id="det-body" class="det-body-inner">
+          <div class="det-empty">Klik tanggal berwarna untuk melihat detail agenda dan keterangan tugas</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+/* ═══════════════════════════════════
+   DATA
+═══════════════════════════════════ */
+const CAT = [
+  {n:'STP',          ct:146, cl:'#00C896', bg:'rgba(0,200,150,.15)', tx:'#00C896'},
+  {n:'HVAC',         ct:81,  cl:'#4DA6FF', bg:'rgba(77,166,255,.15)', tx:'#4DA6FF'},
+  {n:'Elevator',     ct:35,  cl:'#A78BFA', bg:'rgba(167,139,250,.15)', tx:'#A78BFA'},
+  {n:'Gondola TMT 1',ct:24,  cl:'#FFB347', bg:'rgba(255,179,71,.15)', tx:'#FFB347'},
+  {n:'Gondola TMT 2',ct:24,  cl:'#FF8C42', bg:'rgba(255,140,66,.15)', tx:'#FF8C42'},
+  {n:'Genset',       ct:1,   cl:'#FF5C5C', bg:'rgba(255,92,92,.15)', tx:'#FF5C5C'},
+  {n:'Fire Fighting',ct:1,   cl:'#FF6B9D', bg:'rgba(255,107,157,.15)', tx:'#FF6B9D'},
+];
+const CM = {}; CAT.forEach(c=>CM[c.n]=c);
+
+const VEN = [
+  {n:'PT Sarana Tirta Alamindo',                    cat:'STP',           tot:146, done:40,  hold:1},
+  {n:'PT Hamparan Daya Cipta Infinity',             cat:'HVAC',          tot:81,  done:21,  hold:0},
+  {n:'PT Mitsubishi Jaya Elevator and Escalator',   cat:'Elevator',      tot:35,  done:10,  hold:1},
+  {n:'PT Jebsen & Jessen Technology Indonesia',     cat:'Gondola TMT 1', tot:24,  done:6,   hold:0},
+  {n:'PT Gondola Firdaus Pratama Jaya',             cat:'Gondola TMT 2', tot:24,  done:8,   hold:0},
+  {n:'PT Nuansa Persada Abadi',                     cat:'Genset',        tot:1,   done:1,   hold:0},
+  {n:'PT Trakindo Utama',                           cat:'Fire Fighting', tot:1,   done:1,   hold:0},
+];
+
+const MON = [
+  {l:'Jan',full:'Januari',    tot:31, done:31},
+  {l:'Feb',full:'Februari',   tot:25, done:25},
+  {l:'Mar',full:'Maret',      tot:21, done:19},
+  {l:'Apr',full:'April',      tot:34, done:12},
+  {l:'Mei',full:'Mei',        tot:23, done:0},
+  {l:'Jun',full:'Juni',       tot:20, done:0},
+  {l:'Jul',full:'Juli',       tot:35, done:0},
+  {l:'Agu',full:'Agustus',    tot:24, done:0},
+  {l:'Sep',full:'September',  tot:20, done:0},
+  {l:'Okt',full:'Oktober',    tot:36, done:0},
+  {l:'Nov',full:'November',   tot:24, done:0},
+  {l:'Des',full:'Desember',   tot:19, done:0},
+];
+
+const RAW = [
+  ['2026-04-28','PM AC Lt GF TMT 2','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-04-28','PM AC Ruang BM','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-04-29','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-04-29','PM AC Ruang Genset','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-05-02','PM Lift TMT 1','Elevator','PT Mitsubishi Jaya Elevator and Escalator'],
+  ['2026-05-02','PM AC TMT 1 Lt 8, 9','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-05-04','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-05','PM Gondola C','Gondola TMT 2','PT Gondola Firdaus Pratama Jaya'],
+  ['2026-05-05','PM Gondola D','Gondola TMT 2','PT Gondola Firdaus Pratama Jaya'],
+  ['2026-05-06','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-08','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-09','PM AC TMT 1 Lt 15, 16','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-05-09','PM Lift TMT 1','Elevator','PT Mitsubishi Jaya Elevator and Escalator'],
+  ['2026-05-11','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-13','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-15','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-16','PM Lift TMT 2','Elevator','PT Mitsubishi Jaya Elevator and Escalator'],
+  ['2026-05-16','PM AC TMT 1 Lt 17, 18','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-05-18','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-20','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-22','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-23','PM AC TMT 1 Lt 11, 12, Travo','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-05-25','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-29','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-05-30','PM AC TMT 1 Lobby GF','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-05-30','PM Gondola Lantai 20','Gondola TMT 1','PT Jebsen & Jessen Technology Indonesia'],
+  ['2026-05-30','PM Gondola Lantai 19','Gondola TMT 1','PT Jebsen & Jessen Technology Indonesia'],
+  ['2026-06-03','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-03','PM Gondola C','Gondola TMT 2','PT Gondola Firdaus Pratama Jaya'],
+  ['2026-06-03','PM Gondola D','Gondola TMT 2','PT Gondola Firdaus Pratama Jaya'],
+  ['2026-06-05','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-06','PM Lift TMT 1','Elevator','PT Mitsubishi Jaya Elevator and Escalator'],
+  ['2026-06-06','PM AC TMT 1 Lt 10, 19','HVAC','PT Hamparan Daya Cipta Infinity'],
+  ['2026-06-08','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-10','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-12','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-13','PM Lift TMT 1','Elevator','PT Mitsubishi Jaya Elevator and Escalator'],
+  ['2026-06-15','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-17','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-19','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-20','PM Lift TMT 2','Elevator','PT Mitsubishi Jaya Elevator and Escalator'],
+  ['2026-06-22','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-24','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-26','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-06-27','PM Gondola Lantai 19','Gondola TMT 1','PT Jebsen & Jessen Technology Indonesia'],
+  ['2026-06-27','PM Gondola Lantai 20','Gondola TMT 1','PT Jebsen & Jessen Technology Indonesia'],
+  ['2026-06-29','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-07-01','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-07-03','PM STP','STP','PT Sarana Tirta Alamindo'],
+  ['2026-07-04','PM AC TMT 1 Lt 5, 6','HVAC','PT Hamparan Daya Cipta Infinity'],
+];
+
+const BD={};
+RAW.forEach(([d,t,c,v])=>{if(!BD[d])BD[d]=[];BD[d].push({t,c,v});});
+
+/* ═══════════════════════════════════
+   SIDEBAR CATEGORIES
+═══════════════════════════════════ */
+const cl = document.getElementById('cat-list');
+CAT.forEach(c=>{
+  const pct = Math.round(c.ct/312*100);
+  cl.innerHTML += `<div class="cat-item">
+    <div class="cat-pip" style="background:${c.cl}"></div>
+    <span class="cat-name">${c.n}</span>
+    <div class="cat-track"><div class="cat-fill" style="width:${Math.min(pct*2,100)}%;background:${c.cl}"></div></div>
+    <span class="cat-count">${c.ct}</span>
+  </div>`;
+});
+
+/* ═══════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════ */
+const VM={
+  ov:{t:'Overview',s:'Ringkasan lengkap monitoring vendor tahun 2026'},
+  vn:{t:'Detail Vendor',s:'Progress dan status per vendor'},
+  sc:{t:'Jadwal Bulanan',s:'Distribusi dan completion rate per bulan 2026'},
+  up:{t:'Upcoming Tasks',s:'Klik tanggal pada kalender untuk melihat detail agenda'},
+};
+function go(id,btn){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+  document.querySelectorAll('.nav').forEach(b=>b.classList.remove('on'));
+  document.getElementById('v-'+id).classList.add('on');
+  btn.classList.add('on');
+  document.getElementById('vt').textContent=VM[id].t;
+  document.getElementById('vs').textContent=VM[id].s;
+}
+
+/* ═══════════════════════════════════
+   KPI DRILLDOWN
+═══════════════════════════════════ */
+let curDp=null;
+function showDetail(type,el){
+  const map={all:'dp-all',done:'dp-done',open:'dp-open',hold:'dp-hold'};
+  const tid=map[type];
+  document.querySelectorAll('.kpi').forEach(k=>k.classList.remove('on'));
+  if(curDp===tid){document.querySelectorAll('.dp').forEach(d=>d.classList.remove('on'));curDp=null;return;}
+  document.querySelectorAll('.dp').forEach(d=>d.classList.remove('on'));
+  document.getElementById(tid).classList.add('on');
+  el.classList.add('on');
+  curDp=tid;
+  setTimeout(()=>document.getElementById(tid).scrollIntoView({behavior:'smooth',block:'nearest'}),50);
+}
+function closeDetail(){
+  document.querySelectorAll('.dp').forEach(d=>d.classList.remove('on'));
+  document.querySelectorAll('.kpi').forEach(k=>k.classList.remove('on'));
+  curDp=null;
+}
+
+/* ═══════════════════════════════════
+   CHARTS
+═══════════════════════════════════ */
+const gOpt={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},animation:{duration:600}};
+
+new Chart(document.getElementById('c1'),{type:'bar',
+  data:{labels:CAT.map(c=>c.n),datasets:[{data:CAT.map(c=>c.ct),backgroundColor:CAT.map(c=>c.cl+'99'),borderColor:CAT.map(c=>c.cl),borderWidth:1,borderRadius:5,hoverBackgroundColor:CAT.map(c=>c.cl)}]},
+  options:{...gOpt,scales:{x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{font:{size:9},color:'#605D56'}},y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{font:{size:9},color:'#605D56'}}}}
+});
+
+new Chart(document.getElementById('c2'),{type:'bar',
+  data:{
+    labels:VEN.map(v=>v.n.replace('PT ','').split(' ').slice(0,2).join(' ')),
+    datasets:[
+      {label:'Selesai',data:VEN.map(v=>v.done),backgroundColor:'#00C89699',borderColor:'#00C896',borderWidth:1,borderRadius:4},
+      {label:'Sisa',data:VEN.map(v=>v.tot-v.done-v.hold),backgroundColor:'rgba(255,255,255,.08)',borderColor:'rgba(255,255,255,.12)',borderWidth:1,borderRadius:4},
+    ]
+  },
+  options:{...gOpt,indexAxis:'y',scales:{x:{stacked:false,grid:{color:'rgba(255,255,255,.04)'},ticks:{font:{size:9},color:'#605D56'}},y:{grid:{display:false},ticks:{font:{size:9},color:'#A09D94'}}}}
+});
+
+new Chart(document.getElementById('c3'),{type:'bar',
+  data:{
+    labels:MON.map(m=>m.l),
+    datasets:[
+      {label:'Selesai',data:MON.map(m=>m.done),backgroundColor:'#00C896AA',borderRadius:4,borderWidth:0},
+      {label:'Sisa',data:MON.map(m=>m.tot-m.done),backgroundColor:'rgba(255,255,255,.07)',borderRadius:4,borderWidth:0},
+    ]
+  },
+  options:{...gOpt,scales:{x:{stacked:true,grid:{display:false},ticks:{font:{size:9},color:'#605D56',autoSkip:false}},y:{stacked:true,grid:{color:'rgba(255,255,255,.04)'},ticks:{font:{size:9},color:'#605D56'}}}}
+});
+
+/* Jadwal line chart */
+new Chart(document.getElementById('c4'),{type:'line',
+  data:{
+    labels:MON.map(m=>m.l),
+    datasets:[{
+      label:'Completion %',
+      data:MON.map(m=>m.tot?Math.round(m.done/m.tot*100):0),
+      borderColor:'#00C896',borderWidth:2,pointBackgroundColor:'#00C896',pointRadius:4,
+      fill:true,backgroundColor:'rgba(0,200,150,.08)',tension:.35
+    }]
+  },
+  options:{...gOpt,scales:{
+    x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{font:{size:9},color:'#605D56'}},
+    y:{min:0,max:100,grid:{color:'rgba(255,255,255,.04)'},ticks:{font:{size:9},color:'#605D56',callback:v=>v+'%'}}
+  }}
+});
+
+/* ═══════════════════════════════════
+   VENDOR VIEW
+═══════════════════════════════════ */
+const vg = document.getElementById('vendor-grid');
+VEN.forEach(v=>{
+  const pct = Math.round(v.done/v.tot*100);
+  const cat = CM[v.cat]||{cl:'#A09D94'};
+  const sn = v.n.replace('PT ','');
+  vg.innerHTML += `<div class="vcard">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      <div style="width:8px;height:8px;border-radius:50%;background:${cat.cl};flex-shrink:0"></div>
+      <div class="vcard-name" style="margin-bottom:0">${v.n}</div>
+    </div>
+    <div class="vcard-nums">
+      <div class="vnum"><strong style="color:${cat.cl}">${v.done}</strong>Selesai</div>
+      <div class="vnum"><strong>${v.tot-v.done-v.hold}</strong>Tersisa</div>
+      <div class="vnum"><strong>${v.tot}</strong>Total</div>
+      ${v.hold?`<div class="vnum"><strong style="color:#FF6B9D">${v.hold}</strong>On Hold</div>`:''}
+    </div>
+    <div class="vcard-bar">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+        <span style="font-size:10px;color:#A09D94">${v.cat}</span>
+        <span style="font-size:10px;color:${cat.cl};font-family:var(--mono)">${pct}%</span>
+      </div>
+      <div class="pb"><div class="pf" style="width:${pct}%;background:${cat.cl}"></div></div>
+    </div>
+  </div>`;
+});
+
+const tvn = document.getElementById('tb-vn');
+VEN.forEach(v=>{
+  const pct=Math.round(v.done/v.tot*100);
+  const cat=CM[v.cat]||{cl:'#A09D94',bg:'rgba(160,157,148,.15)',tx:'#A09D94'};
+  const sn=v.n.length>36?v.n.slice(0,34)+'…':v.n;
+  const c=pct===100?'#00C896':pct>0?'#FFB347':'rgba(255,255,255,.2)';
+  tvn.innerHTML+=`<tr>
+    <td title="${v.n}" style="color:#F0EEE8">${sn}</td>
+    <td><span class="bdg" style="background:${cat.bg};color:${cat.tx}">${v.cat}</span></td>
+    <td style="font-family:var(--mono)">${v.tot}</td>
+    <td style="color:#00C896;font-family:var(--mono)">${v.done}</td>
+    <td style="color:${v.hold?'#FF6B9D':'#605D56'};font-family:var(--mono)">${v.hold||'—'}</td>
+    <td><div style="display:flex;align-items:center;gap:8px">
+      <div class="pb" style="flex:1"><div class="pf" style="width:${pct}%;background:${c}"></div></div>
+      <span class="pct-num">${pct}%</span>
+    </div></td>
+  </tr>`;
+});
+
+/* ═══════════════════════════════════
+   JADWAL TABLE + QUARTERS
+═══════════════════════════════════ */
+const quarters=[
+  {q:'Q1',months:[0,1,2]},{q:'Q2',months:[3,4,5]},
+  {q:'Q3',months:[6,7,8]},{q:'Q4',months:[9,10,11]}
+];
+const qg=document.getElementById('qtr-grid');
+quarters.forEach(q=>{
+  const tot=q.months.reduce((a,i)=>a+MON[i].tot,0);
+  const done=q.months.reduce((a,i)=>a+MON[i].done,0);
+  const pct=Math.round(done/tot*100);
+  const c=pct===100?'#00C896':pct>0?'#FFB347':'rgba(255,255,255,.2)';
+  qg.innerHTML+=`<div class="sm">
+    <div class="sm-l">${q.q}</div>
+    <div class="sm-v" style="color:${c}">${pct}%</div>
+    <div class="sm-s">${done}/${tot} tugas</div>
+  </div>`;
+});
+
+const tsc=document.getElementById('tb-sc');
+MON.forEach((m,i)=>{
+  const s=m.tot?Math.round(m.done/m.tot*100):0;
+  const sisa=m.tot-m.done;
+  const c=s===100?'#00C896':s>0?'#FFB347':'rgba(255,255,255,.15)';
+  const qLabel=['Q1','Q1','Q1','Q2','Q2','Q2','Q3','Q3','Q3','Q4','Q4','Q4'][i];
+  tsc.innerHTML+=`<tr>
+    <td style="color:#F0EEE8;font-weight:500">${m.full} <span style="font-size:9px;color:#605D56">${qLabel}</span></td>
+    <td style="font-family:var(--mono)">${m.tot}</td>
+    <td style="color:#00C896;font-family:var(--mono)">${m.done}</td>
+    <td style="color:${sisa>0?'#FFB347':'#00C896'};font-family:var(--mono)">${sisa}</td>
+    <td style="color:${c};font-family:var(--mono)">${s}%</td>
+    <td><div style="display:flex;align-items:center;gap:8px">
+      <div class="pb" style="flex:1"><div class="pf" style="width:${s}%;background:${c}"></div></div>
+    </div></td>
+  </tr>`;
+});
+
+/* ═══════════════════════════════════
+   CALENDAR
+═══════════════════════════════════ */
+const MNAMES=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const DOWS=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+const DLONG=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+let curY=2026,curM=3,selD=null;
+
+function fmtD(d){const dt=new Date(d);return DLONG[dt.getDay()]+', '+dt.getDate()+' '+MNAMES[dt.getMonth()]+' '+dt.getFullYear();}
+
+function pickDay(ds){
+  selD=ds;
+  document.querySelectorAll('.cday.sel').forEach(e=>e.classList.remove('sel'));
+  const el=document.querySelector('[data-date="'+ds+'"]');
+  if(el)el.classList.add('sel');
+  const tasks=BD[ds]||[];
+  const pnl=document.getElementById('det-panel');
+  pnl.classList.remove('empty');
+  document.getElementById('det-date-lbl').textContent=fmtD(ds);
+  document.getElementById('det-hed').textContent=tasks.length+' tugas terjadwal';
+  const body=document.getElementById('det-body');
+  if(!tasks.length){body.innerHTML='<div class="det-empty">Tidak ada agenda pada tanggal ini</div>';return;}
+  body.innerHTML=tasks.map(tk=>{
+    const cd=CM[tk.c]||{cl:'#A09D94',bg:'rgba(160,157,148,.15)',tx:'#A09D94'};
+    return `<div class="det-item">
+      <div class="det-task">${tk.t}</div>
+      <span class="bdg" style="background:${cd.bg};color:${cd.tx}">${tk.c}</span>
+      <div class="det-vend">${tk.v}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderCal(){
+  const grid=document.getElementById('cal-grid');
+  document.getElementById('cal-title').textContent=MNAMES[curM]+' '+curY;
+  grid.innerHTML='';
+  DOWS.forEach(d=>{const el=document.createElement('div');el.className='dow';el.textContent=d;grid.appendChild(el);});
+  const first=new Date(curY,curM,1).getDay();
+  const days=new Date(curY,curM+1,0).getDate();
+  for(let i=0;i<first;i++){const e=document.createElement('div');e.className='cday empty';grid.appendChild(e);}
+  for(let d=1;d<=days;d++){
+    const ds=curY+'-'+String(curM+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const tasks=BD[ds]||[];
+    const el=document.createElement('div');
+    el.className='cday'+(tasks.length?' has':'');
+    if(ds==='2026-04-28')el.classList.add('today');
+    if(ds===selD)el.classList.add('sel');
+    el.dataset.date=ds;
+    if(tasks.length)el.onclick=()=>pickDay(ds);
+    const n=document.createElement('div');n.className='cday-n';n.textContent=d;el.appendChild(n);
+    if(tasks.length){
+      const w=document.createElement('div');w.className='chips-w';
+      tasks.slice(0,2).forEach(tk=>{
+        const cd=CM[tk.c]||{cl:'#A09D94',bg:'rgba(160,157,148,.2)',tx:'#A09D94'};
+        const ch=document.createElement('div');ch.className='chip';
+        ch.style.background=cd.bg;ch.style.color=cd.tx;ch.textContent=tk.t;w.appendChild(ch);
+      });
+      if(tasks.length>2){const m=document.createElement('div');m.className='chmore';m.textContent='+'+String(tasks.length-2)+' lagi';w.appendChild(m);}
+      el.appendChild(w);
+    }
+    grid.appendChild(el);
+  }
+  const leg=document.getElementById('cleg');leg.innerHTML='';
+  const shown={};
+  RAW.forEach(([d,,c])=>{const mo=parseInt(d.split('-')[1])-1;if(mo===curM&&!shown[c]){shown[c]=true;const cd=CM[c]||{cl:'#A09D94'};leg.innerHTML+=`<span class="leg-i"><span class="leg-sq" style="background:${cd.cl}"></span>${c}</span>`;}});
+}
+function prevM(){if(curM>3){curM--;renderCal();}}
+function nextM(){if(curM<11){curM++;renderCal();}}
+renderCal();
+</script>
+</body>
+</html>
